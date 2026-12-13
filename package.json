@@ -1,0 +1,42 @@
+{
+  "name": "ledger-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A bookkeeping analyst agent: ask questions about a company's books, get answers backed by the records, and approve every write.",
+  "scripts": {
+    "dev": "concurrently -n server,web -c green,cyan \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "tsx watch --env-file-if-exists=.env server/index.ts",
+    "dev:web": "vite",
+    "seed": "tsx server/seed-cli.ts",
+    "eval": "node eval/run.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test server/*.test.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "3.0.83",
+    "@ai-sdk/openai-compatible": "2.0.59",
+    "@ai-sdk/react": "3.0.224",
+    "ai": "6.0.222",
+    "better-sqlite3": "^12.4.1",
+    "express": "5.1.0",
+    "lucide-react": "0.577.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.2",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/express": "5.0.6",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "6.1.0",
+    "concurrently": "^9.2.1",
+    "tailwindcss": "^4.3.2",
+    "tsx": "4.23.0",
+    "typescript": "6.0.3",
+    "vite": "8.2.1"
+  }
+}
