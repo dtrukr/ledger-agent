@@ -97,15 +97,18 @@ export async function chat(req: Request, res: Response) {
       addMessage({ conversationId, runId, role: "tool", content: toolName, toolName, toolInput: input, toolOutput: output, ...servedByFields(servedBy) }),
   });
 
+  const started = Date.now();
+
   // The person pressed stop, or left: the model and its tool calls stop too.
   const stopped = new AbortController();
   res.on("close", () => {
-    if (!res.writableEnded) stopped.abort();
+    if (res.writableEnded) return;
+    stopped.abort();
+    setRunStatus(runId, "STOPPED", { ms: Date.now() - started, servedBy: servedBy(), failovers }, "Stopped by the person");
   });
 
   let interrupted: string | null = null;
   let usage: { inputTokens?: number; outputTokens?: number; cachedInputTokens?: number } | null = null;
-  const started = Date.now();
 
   const stream = createUIMessageStream<AssistantUIMessage>({
     originalMessages: uiMessages,
@@ -124,6 +127,7 @@ export async function chat(req: Request, res: Response) {
         tools,
         abortSignal: stopped.signal,
         stopWhen: stepCountIs(MAX_TOOL_STEPS),
+        providerOptions: modelConfig.providerOptions,
         // The browser cannot approve a call the server did not ask about.
         experimental_toolApprovalSecret: APPROVAL_SECRET,
         onError: ({ error }) => {
@@ -173,9 +177,9 @@ export async function chat(req: Request, res: Response) {
 
       setRunStatus(
         runId,
-        interrupted ? "FAILED" : pending.length ? "WAITING_APPROVAL" : "COMPLETED",
+        stopped.signal.aborted ? "STOPPED" : interrupted ? "FAILED" : pending.length ? "WAITING_APPROVAL" : "COMPLETED",
         { responseMessageId: responseMessage.id, usage, ms: Date.now() - started, servedBy: servedBy(), failovers },
-        interrupted ?? undefined,
+        stopped.signal.aborted ? "Stopped by the person" : interrupted ?? undefined,
       );
     },
     onError: (error) => (error instanceof Error ? error.message : "Agent error"),

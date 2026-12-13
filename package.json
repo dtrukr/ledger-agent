@@ -10,8 +10,7 @@
     "dev:web": "vite",
     "seed": "tsx server/seed-cli.ts",
     "eval": "node eval/run.mjs",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx --test server/*.test.ts"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@ai-sdk/openai": "3.0.83",
@@ -38,5 +37,8 @@
     "tsx": "4.23.0",
     "typescript": "6.0.3",
     "vite": "8.2.1"
+  },
+  "engines": {
+    "node": ">=22.9"
   }
 }

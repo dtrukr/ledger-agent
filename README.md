@@ -6,6 +6,8 @@ The company, Nordlys Design ApS, and all its data are fictional.
 
 ## Run it
 
+Needs Node.js 22.9 or newer.
+
 ```bash
 npm install
 cp .env.example .env      # add OPENAI_API_KEY (and optionally a second model)
@@ -51,13 +53,15 @@ knowledge/glossary.md: the company's own definitions
 
 | Model | Passed | Avg latency per case | Avg tokens per case |
 |---|---|---|---|
-| DeepSeek V4.1 Flash | 9/9 | 14.4 s | 14,300 |
-| OpenAI | to be added | | |
+| OpenAI gpt-5.6-sol (default) | 27/27 (9 cases, 3 runs each) | 3.4 s | 6,400 |
+| DeepSeek V4.1 Flash | 9/9 | 12.3 s | 12,600 |
+
+Both pass every case. On the same tasks gpt-5.6-sol needs about half the tokens and a quarter of the time: it plans with fewer, better-filtered tool calls, where the smaller model looks things up repeatedly.
 
 ## Trade-offs
 
 - **Typed tools instead of free SQL.** A text-to-SQL tool is more flexible, but typed tools give predictable, permission-friendly queries, numbers computed in code rather than by the model, and a stable source link per record. The cost is coverage: a question no tool answers cannot be answered.
-- **Chat Completions, server-side tool loop.** The server holds the conversation and runs every tool, so any OpenAI-compatible model can be swapped in, and the failover can switch provider before an answer starts.
+- **A stateless, server-side tool loop.** The server holds the conversation and runs every tool, so models can be swapped mid-conversation and the failover can switch provider before an answer starts. OpenAI runs on the Responses API with `store: false` (gpt-5.6 only combines reasoning with function tools there; its reasoning is passed back encrypted), other providers on any OpenAI-compatible Chat Completions endpoint.
 - **SQLite and one process.** It keeps the demo self-contained. The read tools use a read-only connection.
 - **Approval per call, not per session.** Safer and auditable, but slower for bulk work.
 

@@ -1,3 +1,4 @@
+import type { JSONValue } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createFailoverModel, describeFailoverError, type FailoverCandidate, type FailoverEvent, type ProviderModel } from "./failover.ts";
@@ -13,6 +14,8 @@ type ProviderSpec = {
   modelId: () => string | undefined;
   configured: () => boolean;
   build: (sessionId: string) => ProviderModel;
+  // Settings only this provider understands, passed to streamText.
+  providerOptions?: Record<string, Record<string, JSONValue>>;
 };
 
 const env = (name: string) => process.env[name]?.trim() || undefined;
@@ -21,11 +24,13 @@ const PROVIDERS: ProviderSpec[] = [
   {
     id: "openai",
     label: "OpenAI",
-    modelId: () => env("OPENAI_MODEL") ?? "gpt-5.2",
+    modelId: () => env("OPENAI_MODEL") ?? "gpt-5.6-sol",
     configured: () => Boolean(env("OPENAI_API_KEY")),
-    // Chat Completions keep the whole tool loop in this process: the server
-    // holds the state, so no provider has to remember earlier tool calls.
-    build: () => createOpenAI({ apiKey: env("OPENAI_API_KEY") }).chat(env("OPENAI_MODEL") ?? "gpt-5.2") as ProviderModel,
+    // The Responses API: newer OpenAI models only combine reasoning with
+    // function tools there. Run stateless (store: false, reasoning sent back
+    // encrypted), so this server still holds the whole conversation.
+    build: () => createOpenAI({ apiKey: env("OPENAI_API_KEY") }).responses(env("OPENAI_MODEL") ?? "gpt-5.6-sol") as ProviderModel,
+    providerOptions: { openai: { store: false, include: ["reasoning.encrypted_content"], reasoningEffort: env("OPENAI_REASONING_EFFORT") ?? "low" } },
   },
   {
     id: "deepseek",
@@ -66,6 +71,7 @@ export type ModelConfig = {
   providerName: string;
   modelId: string;
   servedBy: () => { providerName: string; modelId: string };
+  providerOptions?: Record<string, Record<string, JSONValue>>;
 };
 
 export function getModel(options: { provider?: string; sessionId: string; onFailover?: (event: FailoverEvent) => void }): ModelConfig {
@@ -80,11 +86,13 @@ export function getModel(options: { provider?: string; sessionId: string; onFail
 
   if (candidates.length === 1) {
     const [only] = candidates;
-    return { ...only, servedBy: () => ({ providerName: only.providerName, modelId: only.modelId }) };
+    return { ...only, providerOptions: chosen.providerOptions, servedBy: () => ({ providerName: only.providerName, modelId: only.modelId }) };
   }
   const failover = createFailoverModel(candidates, (event) => {
     console.warn(`${event.from} refused (${describeFailoverError(event.error)}); trying ${event.to}`);
     options.onFailover?.(event);
   });
-  return { model: failover.model, providerName: candidates[0].providerName, modelId: candidates[0].modelId, servedBy: failover.servedBy };
+  // Each provider only reads its own key in providerOptions, so all can be passed.
+  const providerOptions = Object.assign({}, ...chain.map((provider) => provider.providerOptions ?? {}));
+  return { model: failover.model, providerName: candidates[0].providerName, modelId: candidates[0].modelId, servedBy: failover.servedBy, providerOptions };
 }
